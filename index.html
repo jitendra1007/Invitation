@@ -2446,6 +2446,138 @@ textarea:focus {
   margin-top: 6px;
 }
 
+/* Host Guest List Editor */
+.guest-editor-box {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.guest-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.guest-editor-head strong {
+  font-size: 0.9rem;
+  color: var(--gold-bright);
+}
+
+.guest-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.guest-editor-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(11, 8, 14, 0.65);
+  border: 1px solid rgba(232, 196, 122, 0.16);
+}
+
+.guest-editor-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.guest-editor-info strong {
+  display: block;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.guest-editor-info small {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.guest-editor-btns {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.guest-mini-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.guest-mini-btn:hover {
+  border-color: var(--gold);
+  background: rgba(232, 196, 122, 0.14);
+}
+
+.guest-editor-add {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(232, 196, 122, 0.12);
+}
+
+@media (min-width: 520px) {
+  .guest-editor-add-top {
+    display: grid;
+    grid-template-columns: 1.5fr 0.65fr 1.2fr;
+    gap: 8px;
+  }
+}
+
+.guest-editor-add-top {
+  display: grid;
+  gap: 8px;
+}
+
+.guest-editor-add select {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(232, 196, 122, 0.22);
+  background: rgba(11, 8, 14, 0.85);
+  color: var(--text-primary);
+  font-size: 0.86rem;
+}
+
+.guest-editor-add input {
+  padding: 10px 12px;
+  font-size: 0.86rem;
+}
+
+.guest-wall-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 28px 18px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border);
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+}
+
 /* ==================== TOAST ==================== */
 .toast {
   position: fixed;
@@ -3217,6 +3349,29 @@ textarea:focus {
           <input type="text" id="cfgDressCode" />
         </div>
 
+        <div class="guest-editor-box">
+          <div class="guest-editor-head">
+            <strong>👥 Manage Guest List (<span id="hostGuestListCount">0</span>)</strong>
+            <button type="button" class="btn btn-ghost btn-sm" id="clearAllGuestsBtn">Clear All</button>
+          </div>
+          <div id="hostGuestList" class="guest-editor-list"></div>
+          <div class="guest-editor-add">
+            <div class="guest-editor-add-top">
+              <input type="text" id="hostGuestNameInput" placeholder="Guest name (e.g., Rohan)" maxlength="50" />
+              <input type="number" id="hostGuestCountInput" value="1" min="1" max="20" aria-label="Number of guests" />
+              <select id="hostGuestStatusInput" aria-label="RSVP status">
+                <option value="Count Me In! 🥂">Count Me In! 🥂</option>
+                <option value="Bringing a Plus One ✨">Bringing a +1 ✨</option>
+                <option value="Joining Late Night 🌙">Joining Late 🌙</option>
+              </select>
+            </div>
+            <div class="composer-row">
+              <input type="text" id="hostGuestNoteInput" placeholder="Optional note / shayari..." maxlength="140" />
+              <button type="button" class="btn btn-outline btn-sm" id="hostAddGuestBtn">+ Add Guest</button>
+            </div>
+          </div>
+        </div>
+
         <div class="modal-actions">
           <button type="submit" class="btn btn-gold">Apply &amp; Copy Custom Share Link 🔗</button>
           <button type="button" class="btn btn-outline btn-sm" id="resetHostCfgBtn">Reset Defaults</button>
@@ -3729,15 +3884,30 @@ window.PARTY_CONFIG = {
   /* ------------------------------------------------------------------------
      App State
   ------------------------------------------------------------------------ */
-  function loadEventConfig() {
-    let overrides = Storage.get("mehfil_host_cfg", null);
+  function loadHashPayload() {
     if (window.location.hash && window.location.hash.startsWith("#cfg=")) {
       const parsed = decodeConfigHash(window.location.hash.slice(5));
       if (parsed && typeof parsed === "object") {
-        overrides = parsed;
+        return parsed;
       }
     }
-    return { ...BASE_CONFIG.event, ...(overrides || {}) };
+    return null;
+  }
+
+  function loadEventConfig() {
+    const hashPayload = loadHashPayload();
+    const overrides = hashPayload || Storage.get("mehfil_host_cfg", null);
+    if (!overrides) return { ...BASE_CONFIG.event };
+    const { guests: _ignoredGuests, ...eventOverrides } = overrides;
+    return { ...BASE_CONFIG.event, ...eventOverrides };
+  }
+
+  function loadInitialGuests() {
+    const hashPayload = loadHashPayload();
+    if (hashPayload && Array.isArray(hashPayload.guests)) {
+      return hashPayload.guests;
+    }
+    return Storage.get("mehfil_guests", BASE_CONFIG.seedGuests.map((g) => ({ ...g })));
   }
 
   const state = {
@@ -3751,7 +3921,7 @@ window.PARTY_CONFIG = {
     queue: Storage.get("mehfil_queue", BASE_CONFIG.initialQueue),
     votedTracks: new Set(Storage.get("mehfil_voted", [])),
     queueFilter: "all",
-    guests: Storage.get("mehfil_guests", BASE_CONFIG.seedGuests),
+    guests: loadInitialGuests(),
     myRsvp: Storage.get("mehfil_my_rsvp", null),
     lastDare: null
   };
@@ -4783,6 +4953,11 @@ window.PARTY_CONFIG = {
     const total = state.guests.reduce((sum, g) => sum + (Number(g.guests) || 1), 0);
     countEl.textContent = total;
 
+    if (!state.guests.length) {
+      grid.innerHTML = `<div class="guest-wall-empty">No guests listed yet — be the first to RSVP above! 🥂</div>`;
+      return;
+    }
+
     grid.innerHTML = state.guests
       .map((g) => {
         const initials = (g.name || "G")
@@ -5112,6 +5287,111 @@ window.PARTY_CONFIG = {
     const backdrop = document.getElementById("closeHostBackdrop");
     const form = document.getElementById("hostPersonalizeForm");
     const resetBtn = document.getElementById("resetHostCfgBtn");
+    const guestListEl = document.getElementById("hostGuestList");
+    const guestCountBadge = document.getElementById("hostGuestListCount");
+    const clearGuestsBtn = document.getElementById("clearAllGuestsBtn");
+    const gNameInput = document.getElementById("hostGuestNameInput");
+    const gCountInput = document.getElementById("hostGuestCountInput");
+    const gStatusInput = document.getElementById("hostGuestStatusInput");
+    const gNoteInput = document.getElementById("hostGuestNoteInput");
+    const gAddBtn = document.getElementById("hostAddGuestBtn");
+    let editingGuestIdx = -1;
+
+    function resetGuestInputs() {
+      editingGuestIdx = -1;
+      gNameInput.value = "";
+      gCountInput.value = "1";
+      gStatusInput.value = "Count Me In! 🥂";
+      gNoteInput.value = "";
+      gAddBtn.textContent = "+ Add Guest";
+    }
+
+    function renderHostGuestEditor() {
+      guestCountBadge.textContent = String(state.guests.length);
+      if (!state.guests.length) {
+        guestListEl.innerHTML = `<p class="muted-sm" style="margin:0;">Guest list is empty. Add guests below.</p>`;
+        return;
+      }
+      guestListEl.innerHTML = state.guests
+        .map(
+          (g, idx) => `
+          <div class="guest-editor-row">
+            <div class="guest-editor-info">
+              <strong>${escapeHtml(g.name)} (${Number(g.guests) || 1})</strong>
+              <small>${escapeHtml(g.status || "Count Me In! 🥂")}${g.note ? " · " + escapeHtml(g.note) : ""}</small>
+            </div>
+            <div class="guest-editor-btns">
+              <button type="button" class="guest-mini-btn" data-edit-guest="${idx}" title="Edit guest" aria-label="Edit ${escapeHtml(g.name)}">✏️</button>
+              <button type="button" class="guest-mini-btn" data-del-guest="${idx}" title="Remove guest" aria-label="Remove ${escapeHtml(g.name)}">✕</button>
+            </div>
+          </div>
+        `
+        )
+        .join("");
+
+      guestListEl.querySelectorAll("[data-edit-guest]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.getAttribute("data-edit-guest"));
+          const g = state.guests[idx];
+          if (!g) return;
+          editingGuestIdx = idx;
+          gNameInput.value = g.name || "";
+          gCountInput.value = String(Number(g.guests) || 1);
+          gStatusInput.value = g.status || "Count Me In! 🥂";
+          gNoteInput.value = g.note || "";
+          gAddBtn.textContent = "Save Guest";
+          gNameInput.focus();
+        });
+      });
+
+      guestListEl.querySelectorAll("[data-del-guest]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.getAttribute("data-del-guest"));
+          state.guests.splice(idx, 1);
+          if (editingGuestIdx === idx) resetGuestInputs();
+          else if (editingGuestIdx > idx) editingGuestIdx -= 1;
+          Storage.set("mehfil_guests", state.guests);
+          renderHostGuestEditor();
+          renderGuestWall();
+        });
+      });
+    }
+
+    gAddBtn.addEventListener("click", () => {
+      const name = gNameInput.value.trim();
+      if (!name) {
+        gNameInput.focus();
+        return;
+      }
+      const entry = {
+        name,
+        guests: Math.max(1, Math.min(20, Number(gCountInput.value) || 1)),
+        status: gStatusInput.value || "Count Me In! 🥂",
+        programs: editingGuestIdx >= 0 ? state.guests[editingGuestIdx].programs || [] : [],
+        drink: editingGuestIdx >= 0 ? state.guests[editingGuestIdx].drink || "Both!" : "Both!",
+        note: gNoteInput.value.trim()
+      };
+      if (editingGuestIdx >= 0) {
+        state.guests[editingGuestIdx] = entry;
+        showToast(`✏️ Updated ${name} in guest list`);
+      } else {
+        state.guests.push(entry);
+        showToast(`➕ Added ${name} to guest list`);
+      }
+      Storage.set("mehfil_guests", state.guests);
+      resetGuestInputs();
+      renderHostGuestEditor();
+      renderGuestWall();
+    });
+
+    clearGuestsBtn.addEventListener("click", () => {
+      state.guests = [];
+      Storage.set("mehfil_guests", state.guests);
+      resetGuestInputs();
+      renderHostGuestEditor();
+      renderGuestWall();
+      showToast("Cleared guest list.");
+    });
 
     function fillFields() {
       const ev = state.event;
@@ -5125,6 +5405,8 @@ window.PARTY_CONFIG = {
       document.getElementById("cfgWhatsapp").value = ev.whatsappNumber || "";
       document.getElementById("cfgPhone").value = ev.phoneDisplay || "";
       document.getElementById("cfgDressCode").value = ev.dressCode || "";
+      resetGuestInputs();
+      renderHostGuestEditor();
     }
 
     function open() {
@@ -5157,9 +5439,21 @@ window.PARTY_CONFIG = {
 
       state.event = { ...state.event, ...updated };
       Storage.set("mehfil_host_cfg", updated);
+      Storage.set("mehfil_guests", state.guests);
       applyEventBindings();
+      renderGuestWall();
 
-      const encoded = encodeConfigHash(updated);
+      const sharePayload = {
+        ...updated,
+        guests: state.guests.map((g) => ({
+          name: g.name,
+          guests: Number(g.guests) || 1,
+          status: g.status || "Count Me In! 🥂",
+          note: g.note || "",
+          programs: g.programs || []
+        }))
+      };
+      const encoded = encodeConfigHash(sharePayload);
       const baseUrl = window.location.href.split("#")[0];
       const customUrl = `${baseUrl}#cfg=${encoded}`;
       try {
@@ -5179,15 +5473,18 @@ window.PARTY_CONFIG = {
 
     resetBtn.addEventListener("click", () => {
       Storage.remove("mehfil_host_cfg");
+      Storage.remove("mehfil_guests");
       state.event = { ...BASE_CONFIG.event };
+      state.guests = BASE_CONFIG.seedGuests.map((g) => ({ ...g }));
       try {
         window.history.replaceState(null, "", window.location.href.split("#")[0]);
       } catch {
         window.location.hash = "";
       }
       applyEventBindings();
+      renderGuestWall();
       fillFields();
-      showToast("Reset to default party details.");
+      showToast("Reset to default party details & guest list.");
     });
   }
 
